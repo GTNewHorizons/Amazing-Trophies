@@ -1,9 +1,12 @@
 package glowredman.amazingtrophies.model.complex;
 
+import java.util.Set;
+
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraftforge.client.event.TextureStitchEvent;
 
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -14,7 +17,9 @@ import com.gtnewhorizon.gtnhlib.client.renderer.vao.VertexBufferType;
 import com.gtnewhorizon.gtnhlib.client.renderer.vertex.DefaultVertexFormat;
 import com.gtnewhorizon.gtnhlib.util.data.BlockMeta;
 
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import glowredman.amazingtrophies.AmazingTrophies;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 
 public class RenderHelper {
 
@@ -103,7 +108,37 @@ public class RenderHelper {
         GL11.glPopMatrix();
     }
 
+    @SubscribeEvent
+    public void onTextureStitchPost(TextureStitchEvent.Post event) {
+        if (event.map.getTextureType() == 0) {
+            this.onBlockAtlasStitched();
+        }
+    }
+
+    /**
+     * Called after the block atlas was stitched again, for example when the resource packs change. Every icon can have
+     * moved.
+     */
+    protected void onBlockAtlasStitched() {}
+
     private static class RenderHelperVBO extends RenderHelper {
+
+        /**
+         * Models that have a VBO right now. The VBOs hold UVs on the block atlas, so they all have to go when it gets
+         * stitched again.
+         */
+        private final Set<BaseModelStructure> builtModels = new ReferenceOpenHashSet<>();
+
+        @Override
+        protected void onBlockAtlasStitched() {
+            for (BaseModelStructure model : this.builtModels) {
+                if (model.vertexBuffer != null) {
+                    model.vertexBuffer.delete();
+                    model.vertexBuffer = null;
+                }
+            }
+            this.builtModels.clear();
+        }
 
         private IVertexArrayObject rebuildVBO(BaseModelStructure model) {
             final CustomRenderBlocks renderBlocks = new CustomRenderBlocks(Minecraft.getMinecraft().theWorld);
@@ -138,6 +173,7 @@ public class RenderHelper {
             final IVertexArrayObject vertexBuffer = TessellatorManager
                 .stopCapturingDirectToVBO(VertexBufferType.IMMUTABLE);
             model.vertexBuffer = vertexBuffer;
+            this.builtModels.add(model);
             return vertexBuffer;
         }
 
