@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.Set;
 
@@ -23,21 +24,31 @@ public class AssetHandler implements IResourcePack {
     }
 
     @Override
-    public InputStream getInputStream(ResourceLocation p_110590_1_) throws IOException {
+    public InputStream getInputStream(ResourceLocation location) throws IOException {
         try {
-            return Files.newInputStream(AmazingTrophies.CONFIG_DIR.resolve(p_110590_1_.getResourcePath()));
+            return Files.newInputStream(resolve(location));
         } catch (InvalidPathException e) {
             throw new IOException(e);
         }
     }
 
     @Override
-    public boolean resourceExists(ResourceLocation p_110589_1_) {
+    public boolean resourceExists(ResourceLocation location) {
         try {
-            return Files.exists(AmazingTrophies.CONFIG_DIR.resolve(p_110589_1_.getResourcePath()));
+            return Files.exists(resolve(location));
         } catch (InvalidPathException ignored) {
             return false;
         }
+    }
+
+    private static Path resolve(ResourceLocation location) {
+        Path root = AmazingTrophies.CONFIG_DIR.normalize();
+        Path path = root.resolve(location.getResourcePath())
+            .normalize();
+        if (!path.startsWith(root)) {
+            throw new InvalidPathException(location.getResourcePath(), "Not inside the config folder");
+        }
+        return path;
     }
 
     @Override
